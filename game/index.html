@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Midnight Ferry — spot what the smuggler changed</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0a0e1a; color: #f3e9d2; font-family: Georgia, 'Times New Roman', serif; overflow-x: hidden; }
+  #app { max-width: 1280px; margin: 0 auto; padding: 10px 14px 18px; }
+  header { display: flex; align-items: center; gap: 14px; padding: 6px 2px 10px; border-bottom: 2px solid #b98a3c; }
+  header h1 { font-size: 30px; letter-spacing: 3px; color: #ffd98a; text-shadow: 0 2px 12px #000; }
+  header .sub { font-style: italic; color: #c9b48a; font-size: 15px; }
+  .spacer { flex: 1; }
+  .chip { background: #16203a; border: 1px solid #b98a3c; border-radius: 20px; padding: 5px 14px; font-size: 15px; }
+  .chip b { color: #ffd98a; }
+  button { background: linear-gradient(#7a4d16, #5c390e); color: #ffe9bb; border: 1px solid #d9a84e; border-radius: 8px;
+           padding: 8px 16px; font-family: inherit; font-size: 15px; cursor: pointer; }
+  button:hover { filter: brightness(1.25); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.ghost { background: #16203a; }
+  #hud { display: flex; align-items: center; gap: 12px; margin: 12px 0 8px; flex-wrap: wrap; }
+  #counter { font-size: 34px; font-weight: bold; color: #ffd98a; background: #16203a; border: 2px solid #b98a3c;
+             border-radius: 12px; padding: 2px 18px; min-width: 210px; text-align: center; }
+  #counter small { display: block; font-size: 12px; letter-spacing: 2px; color: #c9b48a; font-weight: normal; }
+  #lanternWrap { flex: 1; min-width: 220px; }
+  #lanternLabel { font-size: 13px; letter-spacing: 2px; color: #c9b48a; display: flex; justify-content: space-between; }
+  #lanternBar { height: 16px; background: #1c2745; border: 1px solid #b98a3c; border-radius: 9px; overflow: hidden; }
+  #lanternFill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff9d2e, #ffd98a); transition: width .3s linear; }
+  #combo { font-size: 20px; color: #8be0ff; min-width: 130px; text-align: center; }
+  #panels { display: flex; gap: 14px; justify-content: center; }
+  .panel { position: relative; border: 4px solid #b98a3c; border-radius: 10px; overflow: hidden; background: #10182e;
+           box-shadow: 0 10px 34px rgba(0,0,0,.65); cursor: crosshair; }
+  .panel .tag { position: absolute; top: 8px; left: 10px; background: rgba(8,10,22,.78); color: #ffd98a;
+                padding: 3px 12px; border-radius: 14px; font-size: 14px; letter-spacing: 2px; z-index: 3; pointer-events: none; }
+  canvas.scene { display: block; width: 100%; height: auto; }
+  #loupe { position: fixed; width: 190px; height: 190px; border-radius: 50%; border: 5px solid #d9a84e;
+           box-shadow: 0 0 0 4px #3a2a10, 0 14px 40px rgba(0,0,0,.8); pointer-events: none; display: none; z-index: 40; background: #10182e; }
+  #message { text-align: center; font-size: 19px; font-style: italic; color: #ffe9bb; min-height: 28px; margin: 10px 0 2px; }
+  #tools { display: flex; gap: 10px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
+  .screen { display: none; }
+  .screen.on { display: block; }
+  .card { background: linear-gradient(#182444, #10182e); border: 2px solid #b98a3c; border-radius: 14px; padding: 20px 24px; margin: 16px auto; max-width: 980px; }
+  .card h2 { color: #ffd98a; letter-spacing: 2px; margin-bottom: 8px; font-size: 26px; }
+  .card p { line-height: 1.55; color: #e8dcc0; }
+  #atlasGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
+  .crossing { border: 2px solid #5c6f9e; border-radius: 12px; padding: 14px; background: #0e1730; cursor: pointer; }
+  .crossing:hover { border-color: #ffd98a; }
+  .crossing.locked { opacity: .45; cursor: default; }
+  .crossing h3 { color: #ffd98a; font-size: 19px; margin-bottom: 4px; }
+  .crossing .meta { font-size: 13px; color: #aebadd; line-height: 1.5; }
+  .stars { color: #ffd98a; font-size: 17px; letter-spacing: 2px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+  .suspect { flex: 1; min-width: 200px; border: 2px solid #5c6f9e; border-radius: 12px; padding: 14px; background: #0e1730; cursor: pointer; text-align: center; }
+  .suspect:hover { border-color: #ffd98a; }
+  .suspect .face { font-size: 52px; }
+  .suspect h3 { color: #ffd98a; margin: 6px 0 4px; }
+  .suspect p { font-size: 13px; color: #aebadd; }
+  .ledgerLine { display: flex; justify-content: space-between; border-bottom: 1px dashed #44548a; padding: 7px 2px; font-size: 16px; }
+  .shopItem { display: flex; align-items: center; gap: 14px; border: 1px solid #44548a; border-radius: 10px; padding: 12px 16px; margin-top: 10px; background: #0e1730; }
+  .shopItem .grow { flex: 1; }
+  .shopItem h3 { color: #ffd98a; }
+  .shopItem p { font-size: 13px; color: #aebadd; }
+  #toast { position: fixed; left: 50%; top: 74px; transform: translateX(-50%); background: rgba(10,14,30,.94);
+           border: 2px solid #ffd98a; color: #ffe9bb; border-radius: 12px; padding: 10px 26px; font-size: 19px;
+           display: none; z-index: 60; box-shadow: 0 12px 40px rgba(0,0,0,.8); }
+  .kbd { background: #26335c; border-radius: 4px; padding: 0 6px; font-size: 13px; }
+  footer { text-align: center; color: #7e8cb8; font-size: 13px; margin-top: 14px; font-style: italic; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <h1>⚓ THE MIDNIGHT FERRY</h1>
+      <div class="sub">Two paintings of the same crossing. One smuggler changed twelve things. Spot them before the lantern dies.</div>
+    </div>
+    <div class="spacer"></div>
+    <div class="chip">🪙 <b id="coins">0</b> brass</div>
+    <div class="chip">🏺 <b id="relics">0</b>/18 tokens</div>
+    <button class="ghost" id="navAtlas">🗺 Atlas</button>
+    <button class="ghost" id="navShop">🛠 Outfitter</button>
+    <button class="ghost" id="navSound">🔊</button>
+  </header>
+
+  <section id="screen-atlas" class="screen">
+    <div class="card">
+      <h2>The Ferryman's Atlas — 6 crossings · 30 scenes · 360 changes</h2>
+      <p>Every night the ferry crosses the black river, and every night the smuggler repaints the far bank.
+         Study both banks, mark every change, then <b>name the smuggler</b> from the evidence in your ledger.
+         Clear a crossing to unlock the next; the sixth is guarded by the Harbourmaster himself, who repaints
+         the scene halfway through. Keys: <span class="kbd">H</span> hint compass · <span class="kbd">B</span> blink compare ·
+         <span class="kbd">L</span> twin loupe · <span class="kbd">P</span> pause.</p>
+      <div id="atlasGrid"></div>
+      <div class="row">
+        <button id="btnEndless">🌫 Fog Run — endless crossings</button>
+        <button id="btnDaily">📅 Tonight's Case — daily seed</button>
+        <button id="btnHow" class="ghost">How to play</button>
+        <select id="difficulty" style="background:#16203a;color:#ffe9bb;border:1px solid #b98a3c;border-radius:8px;padding:8px;font-family:inherit">
+          <option value="0">Calm Water (easy)</option>
+          <option value="1" selected>Night Current (normal)</option>
+          <option value="2">Storm Crossing (hard)</option>
+        </select>
+      </div>
+      <p id="howText" style="display:none;margin-top:12px">Click either painting where the two banks differ. A gold ring marks a find;
+      a wrong click splashes oil from your lantern. Chain finds quickly to raise your combo multiplier. One change in some scenes
+      hides a brass token 🏺. The hint compass points a narrowing ring, never the exact spot. The blink comparator flickers the
+      two banks over each other. When the counter reaches zero the scene is solved — finish all five scenes of a crossing and the
+      ledger lets you accuse one of three suspects; the right name earns a bounty.</p>
+    </div>
+  </section>
+
+  <section id="screen-play" class="screen">
+    <div id="hud">
+      <div id="counter"><span id="remain">12</span> LEFT<small id="sceneName">SCENE</small></div>
+      <div id="lanternWrap">
+        <div id="lanternLabel"><span>🏮 LANTERN OIL</span><span id="clock">3:00</span></div>
+        <div id="lanternBar"><div id="lanternFill"></div></div>
+      </div>
+      <div id="combo"></div>
+      <div class="chip">Score <b id="score">0</b></div>
+      <div class="chip">✖ <b id="mistakes">0</b></div>
+    </div>
+    <div id="panels">
+      <div class="panel" id="panelL"><div class="tag">THIS BANK · 11:58 PM</div><canvas class="scene" id="cvL" width="600" height="520"></canvas></div>
+      <div class="panel" id="panelR"><div class="tag">FAR BANK · 12:07 AM</div><canvas class="scene" id="cvR" width="600" height="520"></canvas></div>
+    </div>
+    <div id="message">The ferry bell tolls. Somewhere in these two banks, twelve things are wrong…</div>
+    <div id="tools">
+      <button id="btnHint">🧭 Hint compass (<span id="hintsLeft">3</span>)</button>
+      <button id="btnBlink">👁 Blink compare (hold B)</button>
+      <button id="btnLoupe">🔍 Twin loupe (L)</button>
+      <button id="btnPause" class="ghost">⏸ Pause</button>
+      <button id="btnQuit" class="ghost">⚓ Back to atlas</button>
+    </div>
+  </section>
+
+  <section id="screen-ledger" class="screen">
+    <div class="card">
+      <h2>📒 The Evidence Ledger</h2>
+      <div id="ledgerLines"></div>
+      <p style="margin-top:14px" id="ledgerClue"></p>
+      <div class="row" id="suspects"></div>
+      <div class="row"><button id="btnLedgerBack" class="ghost">Back to atlas</button></div>
+    </div>
+  </section>
+
+  <section id="screen-shop" class="screen">
+    <div class="card">
+      <h2>🛠 The Outfitter — permanent upgrades</h2>
+      <p>Spend brass coins earned from finds. Upgrades stay forever, across every crossing and the Fog Run.</p>
+      <div id="shopItems"></div>
+      <div class="row"><button id="btnShopBack" class="ghost">Back to atlas</button></div>
+    </div>
+  </section>
+
+  <footer>The Midnight Ferry · painted fresh every night · no two crossings alike</footer>
+</div>
+<canvas id="loupe" width="380" height="380"></canvas>
+<div id="toast"></div>
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
